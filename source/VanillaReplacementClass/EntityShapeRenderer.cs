@@ -176,6 +176,14 @@ public class CustomPlayerShapeRenderer : EntityPlayerShapeRenderer
 
             CustomEntityTesselateShapeOffThread(delegate (MeshData meshData)
             {
+                // Based off of the decompiled code of https://mods.vintagestory.at/show/mod/82118 which patches a crash in this method.
+                // This can occur rarely and if it does it will crash the game if not mitigated.
+                if (entity.AnimManager.Animator == null)
+                {
+                    capi.World?.RegisterCallback((t) => entity.MarkShapeModified(), 50);
+                    return;
+                }
+                // Original PML code
                 _entityPlayerShapeRenderer_disposeMeshes?.Invoke(this, []);
                 if (!capi.IsShuttingDown && meshData.VerticesCount > 0)
                 {
