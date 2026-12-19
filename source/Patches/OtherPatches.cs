@@ -1,5 +1,6 @@
 ﻿using HarmonyLib;
 using OverhaulLib.Utils;
+using PlayerModelLib.source.Subsystems;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
@@ -92,6 +93,18 @@ public static class OtherPatches
                 AccessTools.Method(typeof(Shape), "ResolveReferences", [typeof(ILogger), typeof(string), typeof(Dictionary<string, ShapeElement>), typeof(AnimationKeyFrame), typeof(string[])]),
                 transpiler: AccessTools.Method(typeof(OtherPatches), "Shape_ResolveReferences")
             );
+        new Harmony(harmonyId).Patch(
+            typeof(CharacterSystem).GetMethod("HasTrait", AccessTools.all),
+            postfix: new HarmonyMethod(AccessTools.Method(typeof(OtherPatches), nameof(CharacterSystem_HasTrait)))
+        );
+        new Harmony(harmonyId).Patch(
+            typeof(CharacterSystem).GetMethod("Event_MatchesGridRecipe", AccessTools.all),
+            postfix: new HarmonyMethod(AccessTools.Method(typeof(OtherPatches), nameof(CharacterSystem_Event_MatchesGridRecipe)))
+        );
+        new Harmony(harmonyId).Patch(
+            typeof(CharacterSystem).GetMethod("Event_MatchesRecipe", AccessTools.all),
+            postfix: new HarmonyMethod(AccessTools.Method(typeof(OtherPatches), nameof(CharacterSystem_Event_MatchesRecipe)))
+        );
     }
 
     public static void Unpatch(string harmonyId)
@@ -110,6 +123,9 @@ public static class OtherPatches
         new Harmony(harmonyId).Unpatch(typeof(AnimationManager).GetMethod("StartAnimation", AccessTools.all, [typeof(AnimationMetaData)]), HarmonyPatchType.Prefix, harmonyId);
         new Harmony(harmonyId).Unpatch(typeof(EntityPlayer).GetMethod("onAnimControls", AccessTools.all), HarmonyPatchType.Prefix, harmonyId);
         new Harmony(harmonyId).Unpatch(typeof(Shape).GetMethod("ResolveReferences", AccessTools.all, [typeof(ILogger), typeof(string), typeof(Dictionary<string, ShapeElement>), typeof(AnimationKeyFrame), typeof(string[])]), HarmonyPatchType.Transpiler, harmonyId);
+        new Harmony(harmonyId).Unpatch(typeof(CharacterSystem).GetMethod("HasTrait", AccessTools.all), HarmonyPatchType.Postfix, harmonyId);
+        new Harmony(harmonyId).Unpatch(typeof(CharacterSystem).GetMethod("Event_MatchesGridRecipe", AccessTools.all), HarmonyPatchType.Postfix, harmonyId);
+        new Harmony(harmonyId).Unpatch(typeof(CharacterSystem).GetMethod("Event_MatchesRecipe", AccessTools.all), HarmonyPatchType.Postfix, harmonyId);
 
         _clientApi = null;
     }
@@ -265,7 +281,7 @@ public static class OtherPatches
         }
     }
 
-    private static IEnumerable<string> gatherTraits(CharacterSystem __instance, EntityPlayer? eplr){
+    internal static IEnumerable<string> gatherTraits(CharacterSystem __instance, EntityPlayer? eplr){
         if(eplr == null)
         {
             return [];
@@ -311,48 +327,33 @@ public static class OtherPatches
         CharacterClass? characterClass = __instance.characterClasses?.Find(c => c.Code == classCode)
             ?? throw new ArgumentException($"Character class with code '{classCode}' not found when trying to apply class traits for player '{eplr.Player?.PlayerName ?? eplr.GetName()}'.");
 
-        // Reset 
-        foreach ((_, EntityFloatStats stats) in eplr.Stats)
-        {
-            foreach ((string stat, _) in stats.ValuesByKey)
-            {
-                if (stat == "trait")
-                {
-                    stats.Remove(stat);
-                    break;
-                }
-            }
-        }
-
-        IEnumerable<string> allTraits = gatherTraits(__instance,eplr);
-        // Aggregate stats values
-        Dictionary<string, double> statValues = [];
-        foreach (string traitCode in allTraits)
-        {
-            if (!__instance.TraitsByCode.TryGetValue(traitCode, out Trait? trait)) continue;
-
-            foreach ((string attributeCode, double attributeValue) in trait.Attributes)
-            {
-                if (statValues.ContainsKey(attributeCode))
-                {
-                    statValues[attributeCode] += attributeValue;
-                }
-                else
-                {
-                    statValues[attributeCode] = attributeValue;
-                }
-            }
-        }
-
-        // Apply aggregated values
-        foreach ((string stat, double value) in statValues)
-        {
-            eplr.Stats.Set(stat, "trait", (float)value, true);
-        }
-
-        eplr.GetBehavior<EntityBehaviorHealth>()?.MarkDirty();
+        TraitStatsSystem.INSTANCE.Apply(__instance,eplr);
 
         return false;
+    }
+
+    private static void CharacterSystem_HasTrait(ref bool __result, CharacterSystem __instance, IPlayer player, string trait)
+    {
+        if (__result == false)
+        {
+            __result = TraitStatsSystem.INSTANCE.HasTrait(__instance, player.Entity, trait);
+        }
+    }
+
+    private static void CharacterSystem_Event_MatchesGridRecipe(ref bool __result, CharacterSystem __instance, IPlayer player, GridRecipe recipe)
+    {
+        if (__result == false)
+        {
+            __result = TraitStatsSystem.INSTANCE.HasTrait(__instance, player.Entity, recipe.RequiresTrait);
+        }
+    }
+
+    private static void CharacterSystem_Event_MatchesRecipe(ref bool __result, CharacterSystem __instance, IPlayer player, IRecipeBase recipe)
+    {
+        if (__result == false)
+        {
+            __result = TraitStatsSystem.INSTANCE.HasTrait(__instance, player.Entity, recipe.RequiresTrait);
+        }
     }
 
     private static bool composeTraitsTab(CharacterSystem __instance, GuiComposer compo)
