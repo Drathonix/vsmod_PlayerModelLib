@@ -1119,8 +1119,8 @@ public sealed class CustomModelsSystem : ModSystem
     }
     private void HandleChangePlayerModelPacket(IPlayer player, ChangePlayerModelPacket packet)
     {
-        player.Entity.WatchedAttributes.SetString("skinModel", packet.ModelCode);
         player.Entity.WatchedAttributes.SetStringArray("extraTraits", CustomModels[packet.ModelCode].ExtraTraits);
+        player.Entity.WatchedAttributes.SetString("skinModel", packet.ModelCode);
 
         player.Entity.GetBehavior<PlayerSkinBehavior>()?.UpdateEntityProperties();
     }

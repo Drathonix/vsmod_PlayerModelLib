@@ -2,6 +2,7 @@
 using Newtonsoft.Json;
 using OpenTK.Mathematics;
 using OverhaulLib.Utils;
+using PlayerModelLib.source.Subsystems;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
@@ -1908,48 +1909,6 @@ public class PlayerSkinBehavior : EntityBehavior, ITexPositionSource
             return;
         }
 
-        // Reset
-        foreach ((_, EntityFloatStats stats) in eplr.Stats)
-        {
-            foreach ((string stat, _) in stats.ValuesByKey)
-            {
-                if (stat == "trait")
-                {
-                    stats.Remove(stat);
-                    break;
-                }
-            }
-        }
-
-        string[] extraModelTraits = modelSystem?.CustomModels[modelCode].ExtraTraits ?? [];
-        string[] extraTraits = eplr.WatchedAttributes.GetStringArray("extraTraits") ?? [];
-        IEnumerable<string> allTraits = extraTraits == null ? characterClass.Traits : characterClass.Traits.Concat(extraModelTraits).Concat(extraTraits).Distinct();
-
-        // Aggregate stats values
-        Dictionary<string, double> statValues = [];
-        foreach (string traitCode in allTraits)
-        {
-            if (!__instance.TraitsByCode.TryGetValue(traitCode, out Trait? trait)) continue;
-
-            foreach ((string attributeCode, double attributeValue) in trait.Attributes)
-            {
-                if (statValues.ContainsKey(attributeCode))
-                {
-                    statValues[attributeCode] += attributeValue;
-                }
-                else
-                {
-                    statValues[attributeCode] = attributeValue;
-                }
-            }
-        }
-
-        // Apply aggregated values
-        foreach ((string stat, double value) in statValues)
-        {
-            eplr.Stats.Set(stat, "trait", (float)value, true);
-        }
-
-        eplr.GetBehavior<EntityBehaviorHealth>()?.MarkDirty();
+        TraitStatsSystem.INSTANCE.Apply(__instance,eplr);
     }
 }
