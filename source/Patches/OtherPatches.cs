@@ -1,5 +1,6 @@
 ﻿using HarmonyLib;
 using OverhaulLib.Utils;
+using PlayerModelLib.source.Subsystems;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
@@ -326,7 +327,7 @@ public static class OtherPatches
         CharacterClass? characterClass = __instance.characterClasses?.Find(c => c.Code == classCode)
             ?? throw new ArgumentException($"Character class with code '{classCode}' not found when trying to apply class traits for player '{eplr.Player?.PlayerName ?? eplr.GetName()}'.");
 
-        TraitStatsApplicator.Apply(__instance, eplr);
+        TraitStatsSystem.INSTANCE.Apply(__instance,eplr);
 
         return false;
     }
@@ -335,7 +336,7 @@ public static class OtherPatches
     {
         if (__result == false)
         {
-            __result = TraitStatsApplicator.HasTrait(__instance, player.Entity, trait);
+            __result = TraitStatsSystem.INSTANCE.HasTrait(__instance, player.Entity, trait);
         }
     }
 
@@ -343,7 +344,7 @@ public static class OtherPatches
     {
         if (__result == false)
         {
-            __result = TraitStatsApplicator.HasTrait(__instance, player.Entity, recipe.RequiresTrait);
+            __result = TraitStatsSystem.INSTANCE.HasTrait(__instance, player.Entity, recipe.RequiresTrait);
         }
     }
 
@@ -351,7 +352,7 @@ public static class OtherPatches
     {
         if (__result == false)
         {
-            __result = TraitStatsApplicator.HasTrait(__instance, player.Entity, recipe.RequiresTrait);
+            __result = TraitStatsSystem.INSTANCE.HasTrait(__instance, player.Entity, recipe.RequiresTrait);
         }
     }
 

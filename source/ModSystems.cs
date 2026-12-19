@@ -29,7 +29,7 @@ public sealed class LatePlayerModelModSystem : ModSystem
 public sealed class PlayerModelModSystem : ModSystem
 {
     public static Settings Settings { get; set; } = new();
-    public static event Action<ICoreAPI, Settings>? OnSettingsLoaded;
+    public event Action<ICoreAPI, Settings>? OnSettingsLoaded;
 
     public override void Start(ICoreAPI api)
     {
@@ -57,11 +57,11 @@ public sealed class PlayerModelModSystem : ModSystem
         ShapeReplacementUtil.StaticDispose();
     }
 
-    private static void SubscribeToConfigChange(ICoreAPI api)
+    private void SubscribeToConfigChange(ICoreAPI api)
     {
-        ConfigLibModSystem system = api.ModLoader.GetModSystem<ConfigLibModSystem>();
+        ConfigLibModSystem? system = api.ModLoader.GetModSystem<ConfigLibModSystem>();
 
-        system.SettingChanged += (domain, config, setting) =>
+        system!.SettingChanged += (domain, config, setting) =>
         {
             if (domain != "playermodellib") return;
 

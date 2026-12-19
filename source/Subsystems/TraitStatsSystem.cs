@@ -1,12 +1,17 @@
+using HarmonyLib;
 using OverhaulLib.Utils;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
+using Vintagestory.API.Util;
 using Vintagestory.GameContent;
+using static OpenTK.Graphics.OpenGL.GL;
 
-namespace PlayerModelLib;
+namespace PlayerModelLib.source.Subsystems;
 
 public enum TraitCombineMode
 {
+    // Default vanilla behavior
+    Sum,
     Max,
     Min,
     Avg
@@ -15,65 +20,68 @@ public enum TraitCombineMode
 public record ProvidedTrait(string Code, StatContribution? Stats = null);
 public record StatContribution(IReadOnlyDictionary<string, double> Values, IReadOnlyDictionary<string, TraitCombineMode>? Blend = null);
 
-public static class TraitStatsApplicator
+public class TraitStatsSystem : ModSystem
 {
+    public static TraitStatsSystem INSTANCE;
     public const string StatKey = "trait";
-    public delegate IEnumerable<ProvidedTrait> TraitProvider(EntityPlayer player);
 
-    public static IDisposable RegisterProvider(string owner, TraitProvider provider)
+    public delegate void ProvideTraitsHandler(CharacterSystem characterSystem, EntityPlayer player, Action<ProvidedTrait> traitAcceptor);
+    public event ProvideTraitsHandler? ProvideTraitsEvent;
+    public TraitStatsSystem()
     {
-        ArgumentNullException.ThrowIfNull(provider);
-
-        lock (_lock)
-        {
-            var entry = new ProviderEntry(owner, provider);
-            _providers = _providers
-                .Where(existing => existing.Owner != owner)
-                .Append(entry)
-                .ToArray();
-            return entry;
-        }
+        INSTANCE = this;
     }
 
-    private static void Remove(ProviderEntry entry)
+    public override void Start(ICoreAPI api)
     {
-        lock (_lock)
-        {
-            _providers = _providers.Where(existing => !ReferenceEquals(existing, entry)).ToArray();
-        }
+        ProvideTraitsEvent += Event_ProvideTraits;
     }
 
-    internal static bool HasTrait(CharacterSystem characterSystem, EntityPlayer player, string requiredTrait)
+    internal void Event_ProvideTraits(CharacterSystem characterSystem, EntityPlayer player, Action<ProvidedTrait> traitAcceptor) {
+        foreach (string code in OtherPatches.gatherTraits(characterSystem, player))
+        {
+            if (characterSystem.TraitsByCode.TryGetValue(code, out Trait? trait))
+            {
+                StatContribution? contribution = trait.Attributes.Count > 0 ? new StatContribution(trait.Attributes) : null;
+                traitAcceptor(new ProvidedTrait(code, contribution));
+            }
+        }
+    }
+    
+
+    public override void Dispose()
+    {
+        ProvideTraitsEvent -= Event_ProvideTraits;
+    }
+
+    internal bool HasTrait(CharacterSystem characterSystem, EntityPlayer player, string? requiredTrait)
     {
         if (string.IsNullOrEmpty(requiredTrait)) return false;
 
-        foreach (string code in OtherPatches.gatherTraits(characterSystem, player))
+        bool found = false;
+        foreach (ProvideTraitsHandler provider in ProvideTraitsEvent?.GetInvocationList() ?? [])
         {
-            if (CodesMatch(code, requiredTrait)) return true;
-        }
-
-        foreach (ProviderEntry entry in _providers)
-        {
+            if (found)
+            {
+                return true;
+            }
             try
             {
-                foreach (ProvidedTrait trait in entry.Provider(player))
+                provider.Invoke(characterSystem, player, trait =>
                 {
-                    if (CodesMatch(trait.Code, requiredTrait)) return true;
-                }
+                    if (trait.Code == requiredTrait)
+                    {
+                        found = true;
+                    }
+                });
             }
-            catch (Exception exception)
+            catch (Exception e)
             {
-                Log.Error(player.Api, typeof(TraitStatsApplicator), $"Trait provider {entry.Owner} error: {exception}");
+                Log.Error(player.Api, typeof(TraitStatsSystem), "Trait provider threw an exception");
+                player.Api.Logger.LogException(EnumLogType.Error, e);
             }
         }
-
         return false;
-    }
-
-    private static bool CodesMatch(string code, string requiredTrait)
-    {
-        if (code == requiredTrait) return true;
-        return StripGameDomain(code) == StripGameDomain(requiredTrait);
     }
 
     private static string StripGameDomain(string code)
@@ -82,8 +90,9 @@ public static class TraitStatsApplicator
         return code.StartsWith(gameDomain) ? code.Substring(gameDomain.Length) : code;
     }
 
-    internal static void Apply(CharacterSystem characterSystem, EntityPlayer player)
+    internal void Apply(CharacterSystem characterSystem, EntityPlayer player)
     {
+        // Remove all stat modifiers of type "trait"
         foreach ((_, EntityFloatStats stats) in player.Stats)
         {
             if (stats.ValuesByKey.ContainsKey(StatKey))
@@ -102,29 +111,18 @@ public static class TraitStatsApplicator
             candidates.Add(trait);
         }
 
-        foreach (string code in OtherPatches.gatherTraits(characterSystem, player))
-        {
-            if (characterSystem.TraitsByCode.TryGetValue(code, out Trait? trait))
-            {
-                StatContribution? contribution = trait.Attributes is { Count: > 0 } ? new StatContribution(trait.Attributes) : null;
-                Collect(new ProvidedTrait(code, contribution));
-            }
-        }
-        foreach (ProviderEntry entry in _providers)
+        foreach (ProvideTraitsHandler provider in ProvideTraitsEvent?.GetInvocationList() ?? [])
         {
             try
             {
-                List<ProvidedTrait> provided = entry.Provider(player).ToList();
-                foreach (ProvidedTrait trait in provided)
-                {
-                    Collect(trait);
-                }
-            }
-            catch (Exception exception)
+                provider.Invoke(characterSystem,player, Collect);
+            } catch(Exception e)
             {
-                Log.Error(player.Api, typeof(TraitStatsApplicator), $"Trait provider '{entry.Owner}' error: {exception}");
+                Log.Error(player.Api, typeof(TraitStatsSystem), "Trait provider threw an exception");
+                player.Api.Logger.LogException(EnumLogType.Error,e);
             }
         }
+
         Dictionary<string, TraitCombineMode> effectiveModes = [];
         foreach (ProvidedTrait candidate in candidates)
         {
@@ -142,14 +140,9 @@ public static class TraitStatsApplicator
 
         void Combine(string stat, double value)
         {
-            TraitCombineMode? mode = effectiveModes.TryGetValue(stat, out TraitCombineMode declaredMode) ? declaredMode : null;
-            if (mode == null)
-            {
-                totals[stat] = totals.TryGetValue(stat, out double sum) ? sum + value : value;
-                return;
-            }
+            TraitCombineMode mode = effectiveModes.Get(stat,TraitCombineMode.Sum);
 
-            switch (mode.Value)
+            switch (mode)
             {
                 case TraitCombineMode.Max:
                     totals[stat] = totals.TryGetValue(stat, out double max) ? Math.Max(max, value) : value;
@@ -160,6 +153,9 @@ public static class TraitStatsApplicator
                 case TraitCombineMode.Avg:
                     totals[stat] = totals.TryGetValue(stat, out double avgSum) ? avgSum + value : value;
                     contributors[stat] = contributors.GetValueOrDefault(stat) + 1;
+                    break;
+                default:
+                    totals[stat] = totals.TryGetValue(stat, out double sum) ? sum + value : value;
                     break;
             }
         }
@@ -185,24 +181,4 @@ public static class TraitStatsApplicator
 
         player.GetBehavior<EntityBehaviorHealth>()?.MarkDirty();
     }
-
-    private sealed class ProviderEntry : IDisposable
-    {
-        public ProviderEntry(string owner, TraitProvider provider)
-        {
-            Owner = owner;
-            Provider = provider;
-        }
-
-        public string Owner { get; }
-        public TraitProvider Provider { get; }
-
-        public void Dispose()
-        {
-            Remove(this);
-        }
-    }
-
-    private static readonly object _lock = new();
-    private static volatile ProviderEntry[] _providers = [];
 }
