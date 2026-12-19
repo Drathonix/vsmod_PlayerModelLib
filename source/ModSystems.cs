@@ -1,7 +1,6 @@
 ﻿using ConfigLib;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
-using static OpenTK.Graphics.OpenGL.GL;
 
 namespace PlayerModelLib;
 
@@ -30,8 +29,7 @@ public sealed class LatePlayerModelModSystem : ModSystem
 public sealed class PlayerModelModSystem : ModSystem
 {
     public static Settings Settings { get; set; } = new();
-    public static event Action<ICoreAPI, Settings>? OnSettingsLoaded;
-
+    public event Action<ICoreAPI, Settings>? OnSettingsLoaded;
 
     public override void Start(ICoreAPI api)
     {
@@ -59,20 +57,20 @@ public sealed class PlayerModelModSystem : ModSystem
         ShapeReplacementUtil.StaticDispose();
     }
 
-    private static void SubscribeToConfigChange(ICoreAPI api)
+    private void SubscribeToConfigChange(ICoreAPI api)
     {
-        ConfigLibModSystem ConfigSystem = api.ModLoader.GetModSystem<ConfigLibModSystem>();
+        ConfigLibModSystem? system = api.ModLoader.GetModSystem<ConfigLibModSystem>();
 
-        ConfigSystem?.SettingChanged += (domain, config, setting) =>
+        system!.SettingChanged += (domain, config, setting) =>
         {
             if (domain != "playermodellib") return;
 
             setting.AssignSettingValue(Settings);
         };
 
-        ConfigSystem?.ConfigsLoaded += () =>
+        system.ConfigsLoaded += () =>
         {
-            ConfigSystem!.GetConfig("playermodellib")?.AssignSettingsValues(Settings);
+            system.GetConfig("playermodellib")?.AssignSettingsValues(Settings);
             OnSettingsLoaded?.Invoke(api, Settings);
         };
     }

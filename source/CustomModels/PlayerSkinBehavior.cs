@@ -2,6 +2,7 @@
 using Newtonsoft.Json;
 using OpenTK.Mathematics;
 using OverhaulLib.Utils;
+using PlayerModelLib.source.Subsystems;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
@@ -1908,6 +1909,6 @@ public class PlayerSkinBehavior : EntityBehavior, ITexPositionSource
             return;
         }
 
-        TraitStatsApplicator.Apply(__instance, eplr);
+        TraitStatsSystem.INSTANCE.Apply(__instance,eplr);
     }
 }
