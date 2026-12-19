@@ -1,2 +1,4 @@
-# 1.26.1-pre.2 for 1.23.0-pre.2 - Changelog
-* Fixed a bug caused by rare multithreading scenarios which would crash the game when attempting to tesselate the client's model. [Thanks to SiiMeR for releasing this patch originally.](https://mods.vintagestory.at/show/mod/82118)
+# 1.26.2-pre.3 for 1.23.0-pre.3-5
+* Implemented a new system for trait stat calculation "TraitStatsSystem" for developers to hook into. Primary needed for Traits and Classes Lib compatibility.
+* Fixes a crash caused by a race condition in pre.3
+  
