@@ -1,3 +1,6 @@
+# 1.26.3 for 1.22.0-1.22.8
+* Fixed a bug with the HasTrait method which broke some functionality.
+
 # 1.26.2 for 1.22.0-1.22.7
 * Implemented a new system for trait stat calculation "TraitStatsSystem" for developers to hook into. Primary needed for Traits and Classes Lib compatibility.
 
