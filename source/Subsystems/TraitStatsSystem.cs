@@ -65,7 +65,10 @@ public class TraitStatsSystem : ModSystem
             {
                 provider.Invoke(characterSystem, player, trait =>
                 {
-                    found = trait.Code == requiredTrait;
+                    if (trait.Code == requiredTrait)
+                    {
+                        found = true;
+                    }
                 });
             }
             catch (Exception e)
