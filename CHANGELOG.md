@@ -1,4 +1,4 @@
-# 1.26.3 for 1.22.0-1.22.8
+# 1.26.4 for 1.22.0-1.22.8
 * Fixed a bug with the HasTrait method which broke some functionality.
 
 # 1.26.2 for 1.22.0-1.22.7
