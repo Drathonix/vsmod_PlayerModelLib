@@ -58,27 +58,24 @@ public class TraitStatsSystem : ModSystem
     {
         if (string.IsNullOrEmpty(requiredTrait)) return false;
 
-        bool found = false;
         foreach (ProvideTraitsHandler provider in ProvideTraitsEvent?.GetInvocationList() ?? [])
         {
-            if (found)
-            {
-                return true;
-            }
+            bool found = false;
             try
             {
                 provider.Invoke(characterSystem, player, trait =>
                 {
-                    if (trait.Code == requiredTrait)
-                    {
-                        found = true;
-                    }
+                    found = trait.Code == requiredTrait;
                 });
             }
             catch (Exception e)
             {
                 Log.Error(player.Api, typeof(TraitStatsSystem), "Trait provider threw an exception");
                 player.Api.Logger.LogException(EnumLogType.Error, e);
+            }
+            if (found)
+            {
+                return true;
             }
         }
         return false;
