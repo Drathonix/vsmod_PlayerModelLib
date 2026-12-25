@@ -227,7 +227,8 @@ public class CustomPlayerShapeRenderer : EntityPlayerShapeRenderer
             return;
         }
 
-        entity.OnTesselation(ref entityShape, compositeShape.Base.ToString());
+        List<DeferredAnimatorLoading.DeferredAnimator> animators = DeferredAnimatorLoading.Capture(() => entity.OnTesselation(ref entityShape, compositeShape.Base.ToString()));
+        capi.Event.EnqueueMainThreadTask(() => DeferredAnimatorLoading.Apply(animators), "applyplayeranimators");
 
         int retriesCount = 0;
         while (TexturesAwaitingToBeAddedToAtlas.Value > 0)
