@@ -71,7 +71,7 @@ public static class PatchesManager
     }
     private static void PatchClient(ICoreClientAPI api)
     {
-        // no client patches
+        DeferredAnimatorLoadingPatches.Patch(OffThreadPatchesId);
     }
     private static void PatchServer()
     {
@@ -86,7 +86,7 @@ public static class PatchesManager
     }
     private static void UnpatchClient()
     {
-        // no patches to unpatch
+        DeferredAnimatorLoadingPatches.Unpatch(OffThreadPatchesId);
     }
     private static void UnpatchServer()
     {
