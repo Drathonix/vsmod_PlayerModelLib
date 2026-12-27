@@ -2288,8 +2288,7 @@ public sealed class GuiDialogCreateCustomCharacter : GuiDialogCreateCharacter
         {
             Directory.CreateDirectory(folderPath);
         }
-
-        NetUtil.OpenUrlInBrowser(folderPath);
+        Api.PlatformUtils.OpenWithDefaultWebBrowser(folderPath);
         return true;
     }
 }

@@ -612,7 +612,7 @@ public static class OtherPatches
         return false;
     }
 
-    private static void Shape_ResolveRefsLogSuppression(ILogger errorLogger, [StringSyntax("CompositeFormat")] string format, params object[] args)
+    internal static void Shape_ResolveRefsLogSuppression(ILogger errorLogger, [StringSyntax("CompositeFormat")] string format, params object[] args)
     {
         //playermodellib:suppress_missing_shape_key_frame_warnings
         if (PlayerModelModSystem.Settings.AllowMissingShapeKeyFrameWarnings)
@@ -620,7 +620,7 @@ public static class OtherPatches
             errorLogger.Warning(format, args);
         }
     }
-    private static IEnumerable<CodeInstruction> Shape_ResolveReferences(IEnumerable<CodeInstruction> insns)
+    internal static IEnumerable<CodeInstruction> Shape_ResolveReferences(IEnumerable<CodeInstruction> insns)
     {
         return Transpilers.MethodReplacer(insns,AccessTools.Method(typeof(ILogger),"Warning", [typeof(string), typeof(object[])]),AccessTools.Method(typeof(OtherPatches),"Shape_ResolveRefsLogSuppression"));
     }
