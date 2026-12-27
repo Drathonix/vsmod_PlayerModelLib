@@ -1,5 +1,7 @@
 ﻿using OverhaulLib.Utils;
 using System.Collections.Immutable;
+using System.Data.SqlTypes;
+using System.Reflection.Metadata;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -151,12 +153,14 @@ public class WearablesTesselatorBehavior : EntityBehavior, ITexPositionSource
             return;
         }
 
-        string prefix = GetPrefix(stack, attachable);
+        string prefix = GetPrefix(stack, attachable,DefaultSlotCode);
         Shape? attachableShape = GenerateAttachableShape(stack, attachable, prefix, DefaultSlotCode, out CompositeShape? compositeGearShape,entity);
         if (attachableShape == null)
         {
             return;
         }
+
+        
 
         string[] elementsToRemove = attachable.GetDisableElements(stack) ?? [];
         string[] elementsToKeep = attachable.GetKeepElements(stack) ?? [];
@@ -308,9 +312,15 @@ public class WearablesTesselatorBehavior : EntityBehavior, ITexPositionSource
         }
         return damageEffect;
     }
-    protected virtual string GetPrefix(ItemStack stack, IAttachableToEntity attachable)
+    protected virtual string GetPrefix(ItemStack stack, IAttachableToEntity attachable, string slotCode)
     {
-        string prefix = attachable.GetTexturePrefixCode(stack) ?? "";
+        string? prefix = attachable.GetTexturePrefixCode(stack);
+        
+        if (entity.Properties.Attributes?["useSlotPrefix"].AsBool() ?? false)
+            prefix = prefix != null ? $"{prefix}-{slotCode}" : slotCode;
+        prefix ??= "";
+        if (prefix != "" && (entity.Properties.Attributes?["ignorePrefixForRemovingElements"].AsBool() ?? false))
+            prefix += "@";
         return prefix;
     }
     protected virtual Shape? GenerateAttachableShape(ItemStack stack, IAttachableToEntity attachable, string prefix, string slotCode, out CompositeShape? compositeGearShape, Entity entity)

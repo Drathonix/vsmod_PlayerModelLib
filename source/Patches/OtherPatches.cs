@@ -6,6 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -93,24 +94,19 @@ public static class OtherPatches
                 AccessTools.Method(typeof(Shape), "ResolveReferences", [typeof(ILogger), typeof(string), typeof(Dictionary<string, ShapeElement>), typeof(AnimationKeyFrame), typeof(string[])]),
                 transpiler: AccessTools.Method(typeof(OtherPatches), "Shape_ResolveReferences")
             );
+        new Harmony(harmonyId).Patch(
+                AccessTools.Method(typeof(GuiDialogHairStyling), "getCurrentSkin"),
+                prefix: AccessTools.Method(typeof(OtherPatches), "GuiDialogHairStyling_getCurrentSkin")
+            );
+        new Harmony(harmonyId).Patch(
+                AccessTools.Method(typeof(ModSystemNPCHairStyling), "handleHairstyling"),
+                prefix: AccessTools.Method(typeof(OtherPatches), "ModSystemNPCHairStyling_Disabler")
+            );
     }
 
     public static void Unpatch(string harmonyId)
     {
-        new Harmony(harmonyId).Unpatch(typeof(EntityBehaviorTexturedClothing).GetMethod("reloadSkin", AccessTools.all), HarmonyPatchType.Prefix, harmonyId);
-        new Harmony(harmonyId).Unpatch(typeof(CharacterSystem).GetMethod("Event_PlayerJoin", AccessTools.all), HarmonyPatchType.Prefix, harmonyId);
-        new Harmony(harmonyId).Unpatch(typeof(CharacterSystem).GetMethod("applyTraitAttributes", AccessTools.all), HarmonyPatchType.Prefix, harmonyId);
-        new Harmony(harmonyId).Unpatch(typeof(CharacterSystem).GetMethod("getClassTraitText", AccessTools.all), HarmonyPatchType.Prefix, harmonyId);
-        new Harmony(harmonyId).Unpatch(typeof(EntityShapeRenderer).GetMethod("loadModelMatrixForGui", AccessTools.all), HarmonyPatchType.Postfix, harmonyId);
-        new Harmony(harmonyId).Unpatch(typeof(ShapeElement).GetMethod("TrimTextureNamesAndResolveFaces", AccessTools.all), HarmonyPatchType.Prefix, harmonyId);
-        new Harmony(harmonyId).Unpatch(typeof(GuiDialogHairStyling).GetMethod("getCost", AccessTools.all), HarmonyPatchType.Prefix, harmonyId);
-        new Harmony(harmonyId).Unpatch(typeof(GuiDialogHairStyling).GetMethod("AllowedSkinPartSelection", AccessTools.all), HarmonyPatchType.Prefix, harmonyId);
-        new Harmony(harmonyId).Unpatch(typeof(TextureAtlasManager).GetMethod("RegenMipMaps", AccessTools.all), HarmonyPatchType.Prefix, harmonyId);
-        new Harmony(harmonyId).Unpatch(typeof(CharacterSystem).GetMethod("onCharacterSelection", AccessTools.all), HarmonyPatchType.Prefix, harmonyId);
-        new Harmony(harmonyId).Unpatch(typeof(ModSystemGliding).GetMethod("get_HasGlider", AccessTools.all), HarmonyPatchType.Prefix, harmonyId);
-        new Harmony(harmonyId).Unpatch(typeof(AnimationManager).GetMethod("StartAnimation", AccessTools.all, [typeof(AnimationMetaData)]), HarmonyPatchType.Prefix, harmonyId);
-        new Harmony(harmonyId).Unpatch(typeof(EntityPlayer).GetMethod("onAnimControls", AccessTools.all), HarmonyPatchType.Prefix, harmonyId);
-        new Harmony(harmonyId).Unpatch(typeof(Shape).GetMethod("ResolveReferences", AccessTools.all, [typeof(ILogger), typeof(string), typeof(Dictionary<string, ShapeElement>), typeof(AnimationKeyFrame), typeof(string[])]), HarmonyPatchType.Transpiler, harmonyId);
+        new Harmony(harmonyId).UnpatchAll();
 
         _clientApi = null;
     }
@@ -523,7 +519,7 @@ public static class OtherPatches
     {
         int cost = 0;
         PlayerSkinBehavior? skinMod = _clientApi?.World.Player.Entity.GetBehavior<PlayerSkinBehavior>();
-        IReadOnlyList<SkinnablePart>? availableSkinParts = skinMod?.AvailableSkinParts.Get();
+        IEnumerable<SkinnablePart>? availableSkinParts = skinMod?.AvailableSkinParts.Get();
         if (skinMod == null || availableSkinParts == null)
         {
             return false;
@@ -561,7 +557,7 @@ public static class OtherPatches
         return false;
     }
 
-    private static bool GuiDialogHairStyling_AllowedSkinPartSelection(ref bool __result)
+    private static bool GuiDialogHairStyling_AllowedSkinPartSelection(GuiDialogHairStyling __instance, string code, ref bool __result)
     {
         __result = false;
         return false;
@@ -623,5 +619,23 @@ public static class OtherPatches
     internal static IEnumerable<CodeInstruction> Shape_ResolveReferences(IEnumerable<CodeInstruction> insns)
     {
         return Transpilers.MethodReplacer(insns,AccessTools.Method(typeof(ILogger),"Warning", [typeof(string), typeof(object[])]),AccessTools.Method(typeof(OtherPatches),"Shape_ResolveRefsLogSuppression"));
+    }
+
+    internal static bool GuiDialogHairStyling_getCurrentSkin(GuiDialogHairStyling __instance, ref Dictionary<string, string> __result)
+    {
+        __result = new Dictionary<string, string>();
+        return false;
+    }
+
+    internal static bool ModSystemNPCHairStyling_Disabler(ModSystemNPCHairStyling __instance, EntityTradingHumanoid hairstylingNpc, EntityAgent triggeringEntity, string[] hairStylingCategories)
+    {
+        if(triggeringEntity is EntityPlayer plr)
+        {
+            if(plr.Player is IServerPlayer p)
+            {
+                p.SendIngameError("hairstylingdisabled","Hair styling is disabled with PML installed. This will return in a future GUI rework update.");
+            }
+        }
+        return false;
     }
 }
