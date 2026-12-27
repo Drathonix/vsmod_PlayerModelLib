@@ -89,11 +89,6 @@ public class DeferredAnimatorLoadingPatches
             }
             result.Add(insn);
         }
-        Console.WriteLine("Patch results");
-        foreach (var item in result)
-        {
-            Console.WriteLine($"{item.opcode}({item.operand})");
-        }
         return result;
     }
 
